@@ -1,0 +1,14 @@
+<?php
+require_once __DIR__ . '/../includes/functions.php'; require_admin();
+if ($_SERVER['REQUEST_METHOD'] === 'POST' && ($_POST['action'] ?? '') === 'delete') {
+    verify_csrf(); $id=(int)($_POST['id']??0);
+    $stmt=db()->prepare('DELETE FROM products WHERE id=?'); $stmt->execute([$id]); flash('success','Product removed from your store.'); redirect('admin/products.php');
+}
+$adminPage='products'; $adminTitle='Products'; $q=trim((string)($_GET['q']??''));
+if ($q!=='') { $stmt=db()->prepare('SELECT * FROM products WHERE name LIKE ? OR category LIKE ? ORDER BY id DESC'); $like='%'.$q.'%'; $stmt->execute([$like,$like]); $products=$stmt->fetchAll(); }
+else $products=db()->query('SELECT * FROM products ORDER BY id DESC')->fetchAll();
+include __DIR__ . '/_header.php';
+?>
+<div class="admin-page-actions"><form class="admin-search" method="get"><i class="bi bi-search"></i><input name="q" value="<?= e($q) ?>" placeholder="Search products..."><button type="submit">Search</button></form><a href="<?= url('admin/product-form.php') ?>" class="btn btn-plum"><i class="bi bi-plus-lg me-2"></i> Add product</a></div>
+<section class="admin-panel"><div class="panel-heading"><div><span class="eyebrow">YOUR HANDMADE COLLECTION</span><h3>All products <span class="count-bubble"><?= count($products) ?></span></h3></div><span class="panel-tag">Manage photos, prices & stock</span></div><div class="table-responsive"><table class="table admin-table product-admin-table align-middle"><thead><tr><th>Product</th><th>Category</th><th>Medium</th><th>Large</th><th>Stock</th><th>Visibility</th><th>Actions</th></tr></thead><tbody><?php if (!$products): ?><tr><td colspan="7" class="text-center py-5 text-muted">No products found.</td></tr><?php else: foreach ($products as $p): ?><tr><td><div class="admin-product-cell"><img src="<?= image_url($p['image']) ?>" alt=""><div><strong><?= e($p['name']) ?></strong><?php if ($p['is_featured']): ?><small><i class="bi bi-stars"></i> Featured</small><?php endif; ?></div></div></td><td><?= e($p['category']) ?></td><td><?= money($p['medium_price']) ?></td><td><?= money($p['large_price']) ?></td><td><?= (int)$p['stock'] ?></td><td><span class="status-pill <?= $p['status']==='active'?'status-completed':'status-cancelled' ?>"><?= e(ucfirst($p['status'])) ?></span></td><td><div class="d-flex gap-2"><a href="<?= url('admin/product-form.php?id='.(int)$p['id']) ?>" class="icon-action" title="Edit"><i class="bi bi-pencil-square"></i></a><form method="post" onsubmit="return confirm('Delete this product? Existing order history will remain.');"><input type="hidden" name="_csrf" value="<?= e(csrf_token()) ?>"><input type="hidden" name="action" value="delete"><input type="hidden" name="id" value="<?= (int)$p['id'] ?>"><button class="icon-action danger" title="Delete"><i class="bi bi-trash3"></i></button></form></div></td></tr><?php endforeach; endif; ?></tbody></table></div></section>
+<?php include __DIR__ . '/_footer.php'; ?>
